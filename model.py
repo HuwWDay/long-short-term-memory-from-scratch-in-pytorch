@@ -156,3 +156,48 @@ def is_constant_error(T, h):
         for lag in range(T)
     )
 
+# Step 4 - lstm1997_cell
+import torch
+import torch.nn as nn
+
+
+class LSTM1997Cell(nn.Module):
+    def __init__(self, d, h):
+        super().__init__()
+        self.gate_i = nn.Linear(d + h, h)
+        self.gate_o = nn.Linear(d + h, h)
+        self.cand = nn.Linear(d + h, h)
+        self.h = h
+
+    def forward(self, x, state):
+        h_prev, c_prev = state
+        xh = torch.cat([x, h_prev], dim=-1)
+        i = torch.sigmoid(self.gate_i(xh))
+        o = torch.sigmoid(self.gate_o(xh))
+        g = torch.tanh(self.cand(xh))
+        c = c_prev + i * g
+        h = o * torch.tanh(c)
+        return (h, c)
+
+
+def run_cell(cell, X, h):
+    B, T, _ = X.shape
+    h_t = torch.zeros(B, h, dtype=X.dtype, device=X.device)
+    c_t = torch.zeros(B, h, dtype=X.dtype, device=X.device)
+    hs, cs = [], []
+    for t in range(T):
+        h_t, c_t = cell(X[:, t], (h_t, c_t))
+        hs.append(h_t)
+        cs.append(c_t)
+    return torch.stack(hs, dim=1), torch.stack(cs, dim=1)
+
+
+def gate_values(cell, x, state):
+    h_prev, _ = state
+    xh = torch.cat([x, h_prev], dim=-1)
+    return {
+        "i": torch.sigmoid(cell.gate_i(xh)),
+        "o": torch.sigmoid(cell.gate_o(xh)),
+        "g": torch.tanh(cell.cand(xh)),
+    }
+
