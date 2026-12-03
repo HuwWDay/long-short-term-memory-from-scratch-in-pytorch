@@ -201,3 +201,23 @@ def gate_values(cell, x, state):
         "g": torch.tanh(cell.cand(xh)),
     }
 
+# Step 5 - cell_gradient_horizon
+import torch
+
+
+def state_gradient_vs_lag(cell, X, lags):
+    return gradient_vs_lag(lambda x: run_cell(cell, x, cell.h)[1], X, lags)
+
+
+def compare_decay(rnn_params, cell, X, lags):
+    rnn_norms = gradient_vs_lag(lambda x: rnn_forward(x, rnn_params), X, lags)
+    cell_norms = state_gradient_vs_lag(cell, X, lags)
+    rnn_rate = decay_rate(lags, rnn_norms)
+    cell_rate = decay_rate(lags, cell_norms)
+    return (rnn_rate, cell_rate)
+
+
+def carousel_wins(rates):
+    rnn_rate, cell_rate = rates
+    return bool(abs(cell_rate) < abs(rnn_rate))
+
