@@ -134,3 +134,25 @@ def half_life(rate):
         return math.log(0.5) / rate
     return float('inf')
 
+# Step 3 - carousel
+import torch
+
+
+def carousel_forward(U):
+    return torch.cumsum(U, dim=1)
+
+
+def carousel_gain(T, h, lag):
+    U = torch.randn(1, T, h, requires_grad=True)
+    C = carousel_forward(U)
+    C[0, -1].sum().backward()
+    return U.grad[0, T - 1 - lag]
+
+
+def is_constant_error(T, h):
+    ones = torch.ones(h)
+    return all(
+        torch.allclose(carousel_gain(T, h, lag), ones)
+        for lag in range(T)
+    )
+
