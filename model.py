@@ -304,3 +304,24 @@ def max_abs_diff(ours, ref, X):
         H_ref, _ = ref(X)
         return (H_ours - H_ref).abs().max().item()
 
+# Step 8 - forget_bias_horizon
+import torch
+
+
+def horizon(lstm, X, biases):
+    T = X.shape[1]
+    norms = []
+    for bias in biases:
+        set_forget_bias(lstm.cell, bias)
+        lag_norms = gradient_vs_lag(lambda Z: lstm(Z)[1][1].unsqueeze(1), X, [T - 1])
+        norms.append(lag_norms[0])
+    return norms
+
+
+def bias_for_horizon(lstm, X, biases, threshold):
+    norms = horizon(lstm, X, biases)
+    for bias, norm in sorted(zip(biases, norms), key=lambda pair: pair[0]):
+        if norm >= threshold:
+            return bias
+    return None
+
