@@ -16,6 +16,7 @@ python scaffold.py
 - [x] **4.** lstm1997_cell
 - [x] **5.** cell_gradient_horizon
 - [x] **6.** lstm_cell
+- [x] **7.** lstm_layer_vs_torch
 
 ---
 

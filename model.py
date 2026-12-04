@@ -261,3 +261,46 @@ def set_forget_bias(cell, value):
 def param_count(cell):
     return sum(p.numel() for p in cell.parameters())
 
+# Step 7 - lstm_layer_vs_torch
+import torch
+import torch.nn as nn
+
+
+class LSTM(nn.Module):
+    def __init__(self, d, h):
+        super().__init__()
+        self.h = h
+        self.cell = LSTMCell(d, h)
+
+    def forward(self, X, state=None):
+        B, T, _ = X.shape
+        if state is None:
+            h_t = torch.zeros(B, self.h, dtype=X.dtype, device=X.device)
+            c_t = torch.zeros(B, self.h, dtype=X.dtype, device=X.device)
+        else:
+            h_t, c_t = state
+
+        hs = []
+        for t in range(T):
+            h_t, c_t = self.cell(X[:, t], (h_t, c_t))
+            hs.append(h_t)
+
+        H = torch.stack(hs, dim=1) if hs else torch.empty(B, 0, self.h, dtype=X.dtype, device=X.device)
+        return H, (h_t, c_t)
+
+
+def copy_from_torch(ours, ref):
+    with torch.no_grad():
+        ours.cell.W_ih.copy_(ref.weight_ih_l0)
+        ours.cell.W_hh.copy_(ref.weight_hh_l0)
+        ours.cell.b_ih.copy_(ref.bias_ih_l0)
+        ours.cell.b_hh.copy_(ref.bias_hh_l0)
+    return ours
+
+
+def max_abs_diff(ours, ref, X):
+    with torch.no_grad():
+        H_ours, _ = ours(X)
+        H_ref, _ = ref(X)
+        return (H_ours - H_ref).abs().max().item()
+
