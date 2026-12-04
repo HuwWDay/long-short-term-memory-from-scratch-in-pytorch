@@ -15,6 +15,7 @@ python scaffold.py
 - [x] **3.** carousel
 - [x] **4.** lstm1997_cell
 - [x] **5.** cell_gradient_horizon
+- [x] **6.** lstm_cell
 
 ---
 

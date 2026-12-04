@@ -221,3 +221,43 @@ def carousel_wins(rates):
     rnn_rate, cell_rate = rates
     return bool(abs(cell_rate) < abs(rnn_rate))
 
+# Step 6 - lstm_cell
+import math
+import torch
+import torch.nn as nn
+
+
+class LSTMCell(nn.Module):
+    def __init__(self, d, h):
+        super().__init__()
+        self.h = h
+        stdv = 1.0 / math.sqrt(h)
+        self.W_ih = nn.Parameter(torch.empty(4 * h, d).uniform_(-stdv, stdv))
+        self.W_hh = nn.Parameter(torch.empty(4 * h, h).uniform_(-stdv, stdv))
+        self.b_ih = nn.Parameter(torch.empty(4 * h).uniform_(-stdv, stdv))
+        self.b_hh = nn.Parameter(torch.empty(4 * h).uniform_(-stdv, stdv))
+
+    def forward(self, x, state):
+        h_prev, c_prev = state
+        z = x @ self.W_ih.T + self.b_ih + h_prev @ self.W_hh.T + self.b_hh
+        i_gate, f_gate, g_gate, o_gate = z.chunk(4, dim=-1)
+        i = torch.sigmoid(i_gate)
+        f = torch.sigmoid(f_gate)
+        g = torch.tanh(g_gate)
+        o = torch.sigmoid(o_gate)
+        c = f * c_prev + i * g
+        h = o * torch.tanh(c)
+        return (h, c)
+
+
+def set_forget_bias(cell, value):
+    h = cell.h
+    with torch.no_grad():
+        cell.b_ih[h : 2 * h].fill_(value / 2.0)
+        cell.b_hh[h : 2 * h].fill_(value / 2.0)
+    return cell
+
+
+def param_count(cell):
+    return sum(p.numel() for p in cell.parameters())
+
