@@ -355,3 +355,55 @@ class SequenceRegressor(nn.Module):
 def baseline_mse(y):
     return ((y - y.mean()) ** 2).mean().item()
 
+# Step 10 - train_and_compare
+import torch
+import torch.nn as nn
+
+
+def train_regressor(model, X, y, steps, lr=5e-3, batch=32, seed=0, clip=1.0):
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    loss_fn = nn.MSELoss()
+    gen = torch.Generator().manual_seed(seed)
+    n = X.shape[0]
+    losses = []
+
+    model.train()
+    for _ in range(steps):
+        idx = torch.randint(0, n, (batch,), generator=gen)
+        optimizer.zero_grad()
+        pred = model(X[idx])
+        loss = loss_fn(pred, y[idx])
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), clip)
+        optimizer.step()
+        losses.append(loss.item())
+
+    return losses
+
+
+def evaluate_mse(model, X, y):
+    model.eval()
+    with torch.no_grad():
+        pred = model(X)
+        return ((pred - y) ** 2).mean().item()
+
+
+def compare_on_adding(T, steps, seed=0):
+    gen = torch.Generator().manual_seed(seed)
+    X_train, y_train = adding_problem(2000, T, gen)
+    X_test, y_test = adding_problem(500, T, gen)
+
+    torch.manual_seed(seed)
+    lstm_model = SequenceRegressor(nn.LSTM(2, 32, batch_first=True), 32)
+    train_regressor(lstm_model, X_train, y_train, steps, seed=seed)
+
+    torch.manual_seed(seed)
+    rnn_model = SequenceRegressor(nn.RNN(2, 32, batch_first=True), 32)
+    train_regressor(rnn_model, X_train, y_train, steps, seed=seed)
+
+    return {
+        "baseline": round(baseline_mse(y_test), 4),
+        "lstm": round(evaluate_mse(lstm_model, X_test, y_test), 4),
+        "rnn": round(evaluate_mse(rnn_model, X_test, y_test), 4),
+    }
+

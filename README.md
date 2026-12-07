@@ -19,6 +19,7 @@ python scaffold.py
 - [x] **7.** lstm_layer_vs_torch
 - [x] **8.** forget_bias_horizon
 - [x] **9.** adding_problem
+- [x] **10.** train_and_compare
 
 ---
 
