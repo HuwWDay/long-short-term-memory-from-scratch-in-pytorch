@@ -465,3 +465,46 @@ def accuracy(model, S, labels):
         preds = model(S).argmax(dim=-1)
         return (preds == labels).float().mean().item()
 
+# Step 12 - results_table
+import re
+import torch
+import torch.nn as nn
+
+
+def paper_table(T_add, steps_add, T_order, steps_order, seed=0):
+    add_res = compare_on_adding(T_add, steps_add, seed=seed)
+    add_line = (
+        f"adding problem T={T_add}: "
+        f"baseline {add_res['baseline']:.4f} "
+        f"lstm {add_res['lstm']:.4f} "
+        f"rnn {add_res['rnn']:.4f}"
+    )
+
+    gen = torch.Generator().manual_seed(seed)
+    S_train, y_train = temporal_order(2000, T_order, gen)
+    S_test, y_test = temporal_order(400, T_order, gen)
+
+    torch.manual_seed(seed)
+    lstm_clf = SequenceClassifier(nn.LSTM(8, 32, batch_first=True), 32)
+    train_classifier(lstm_clf, S_train, y_train, steps_order, seed=seed)
+
+    torch.manual_seed(seed)
+    rnn_clf = SequenceClassifier(nn.RNN(8, 32, batch_first=True), 32)
+    train_classifier(rnn_clf, S_train, y_train, steps_order, seed=seed)
+
+    lstm_acc = accuracy(lstm_clf, S_test, y_test)
+    rnn_acc = accuracy(rnn_clf, S_test, y_test)
+    order_line = f"temporal order T={T_order}: chance 0.25 lstm {lstm_acc:.3f} rnn {rnn_acc:.3f}"
+
+    return [add_line, order_line]
+
+
+def lstm_wins(lines):
+    def parse_scores(line):
+        m = re.search(r"lstm\s+([0-9.]+)\s+rnn\s+([0-9.]+)", line)
+        return float(m.group(1)), float(m.group(2))
+
+    add_lstm, add_rnn = parse_scores(lines[0])
+    order_lstm, order_rnn = parse_scores(lines[1])
+    return bool(add_lstm < add_rnn and order_lstm > order_rnn)
+
