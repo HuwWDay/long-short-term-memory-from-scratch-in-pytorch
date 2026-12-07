@@ -325,3 +325,33 @@ def bias_for_horizon(lstm, X, biases, threshold):
             return bias
     return None
 
+# Step 9 - adding_problem
+import torch
+import torch.nn as nn
+
+
+def adding_problem(n, T, gen):
+    vals = torch.rand(n, T, generator=gen)
+    markers = torch.zeros(n, T)
+    for i in range(n):
+        idx = torch.randperm(T, generator=gen)[:2]
+        markers[i, idx] = 1.0
+    X = torch.stack([vals, markers], dim=-1)
+    y = (vals * markers).sum(dim=1, keepdim=True)
+    return X, y
+
+
+class SequenceRegressor(nn.Module):
+    def __init__(self, core, h):
+        super().__init__()
+        self.core = core
+        self.head = nn.Linear(h, 1)
+
+    def forward(self, X):
+        out, _ = self.core(X)
+        return self.head(out[:, -1])
+
+
+def baseline_mse(y):
+    return ((y - y.mean()) ** 2).mean().item()
+
