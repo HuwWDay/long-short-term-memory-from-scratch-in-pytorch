@@ -20,6 +20,7 @@ python scaffold.py
 - [x] **8.** forget_bias_horizon
 - [x] **9.** adding_problem
 - [x] **10.** train_and_compare
+- [x] **11.** temporal_order
 
 ---
 

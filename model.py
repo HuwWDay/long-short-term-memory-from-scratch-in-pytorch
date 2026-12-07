@@ -407,3 +407,61 @@ def compare_on_adding(T, steps, seed=0):
         "rnn": round(evaluate_mse(rnn_model, X_test, y_test), 4),
     }
 
+# Step 11 - temporal_order
+import torch
+import torch.nn as nn
+
+
+def temporal_order(n, T, gen):
+    S = torch.randint(0, 4, (n, T), generator=gen)
+    labels = torch.empty(n, dtype=torch.long)
+    for i in range(n):
+        p1 = torch.randint(0, T // 2, (1,), generator=gen).item()
+        p2 = torch.randint(T // 2, T, (1,), generator=gen).item()
+        first = torch.randint(0, 2, (1,), generator=gen).item()
+        second = torch.randint(0, 2, (1,), generator=gen).item()
+        S[i, p1] = 4 + first
+        S[i, p2] = 4 + second
+        labels[i] = 2 * first + second
+    return S, labels
+
+
+class SequenceClassifier(nn.Module):
+    def __init__(self, core, h, n_classes=4):
+        super().__init__()
+        self.embed = nn.Embedding(6, core.input_size)
+        self.core = core
+        self.head = nn.Linear(h, n_classes)
+
+    def forward(self, S):
+        out, _ = self.core(self.embed(S))
+        return self.head(out[:, -1])
+
+
+def train_classifier(model, S, labels, steps, lr=3e-3, batch=32, seed=0):
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    loss_fn = nn.CrossEntropyLoss()
+    gen = torch.Generator().manual_seed(seed)
+    n = S.shape[0]
+    losses = []
+
+    model.train()
+    for _ in range(steps):
+        idx = torch.randint(0, n, (batch,), generator=gen)
+        optimizer.zero_grad()
+        logits = model(S[idx])
+        loss = loss_fn(logits, labels[idx])
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+        losses.append(loss.item())
+
+    return losses
+
+
+def accuracy(model, S, labels):
+    model.eval()
+    with torch.no_grad():
+        preds = model(S).argmax(dim=-1)
+        return (preds == labels).float().mean().item()
+
